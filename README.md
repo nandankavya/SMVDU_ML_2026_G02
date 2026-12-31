@@ -2,11 +2,17 @@
 
 **SMVDU · Machine Learning · CSL DC 305 · Group 02**
 
+| Group member | Enrolment number |
+|---|---|
+| Kavya Nandan | 24BCS035 |
+| Harsh Kumar Singh | 24BCS027 |
+| Akshit Raj | 24BCS007 |
+
 > **AI-generated practice repository.** Codex wrote and ran this code, produced the tables and figures, and wrote the paper and this README. The course restricts AI use to language correction and debugging. This material exceeds that allowance. It cannot be represented as independent student work or a completed submission.
 
-An electronic nose uses sensor readings to tell six gases apart. A classifier trained when the sensors are new may make different mistakes months later. This experiment asks whether an adjustment based on an incoming batch of unlabelled readings helps a classifier trained on earlier batches.
+A sensor that recognised a gas correctly when it was new may misidentify it months later. Can we use a fresh batch of unlabelled readings to improve an older classifier? This experiment tests that question on six gases over 36 months.
 
-**The answer depended on the batch.** Partial covariance alignment raised the RBF SVM’s mean accuracy from **83.20% to 83.67%**. Across the last three batches the mean slipped from **78.21% to 78.04%**. On batch 10 alone, the adjustment recovered 86 more correct predictions than it lost.
+**The result depends on which batches you measure.** Adjusting the inputs raised the RBF SVM’s mean accuracy across eight batches from **83.20% to 83.67%**. Across the last three, it fell from **78.21% to 78.04%**. The difference is easiest to see in two batches. Batch 9 lost 12 correct predictions out of 470. Batch 10 gained 86 out of 3,600. The smaller batch lost a larger share of its readings than the larger batch gained.
 
 [Five-page practice paper](paper/Gas-Drift-Practice.pdf) · [Performance table](results/metrics.csv) · [Batch 9 errors](results/changes9.csv) · [Full confusion matrices](results/matrix_all.png) · [Data instructions](data/README.md)
 
@@ -14,7 +20,7 @@ An electronic nose uses sensor readings to tell six gases apart. A classifier tr
 
 ## Reproduce the experiment
 
-The local runs used macOS and Python 3.13.2. Run commands from the repository root. Python 3.13, a terminal and internet access for setup are required. The six directly imported scientific packages are pinned in [requirements.txt](requirements.txt).
+The local runs used macOS and Python 3.13.2. Run commands from the repository root. Python 3.13, a terminal and internet access for setup are required. The six direct dependencies are pinned in [requirements.txt](requirements.txt).
 
 ```sh
 python3.13 -m venv .venv
@@ -23,7 +29,7 @@ python -m pip install -r requirements.txt
 python src/verify.py
 ```
 
-The last command checks the included aggregate tables without downloading the dataset. It reconstructs accuracy and macro F1 from 48 confusion matrices and checks the batch means and paired changes. Run Python with assertions enabled.
+To check the published numbers without retraining, run the last command after installation. It reconstructs accuracy and macro F1 from 48 confusion matrices and checks the batch means and paired changes. Run Python with assertions enabled.
 
 For a full run, download [UCI 224](https://archive.ics.uci.edu/dataset/224/gas+sensor+array+drift+dataset) and extract the archive into `data/` as described in [data/README.md](data/README.md). The first file must be `data/Dataset/batch1.dat`. Then run these commands in order.
 
@@ -36,7 +42,7 @@ python src/charts.py
 python src/verify.py
 ```
 
-Allow roughly 10–20 minutes on a similar Mac, excluding setup. The model run took 9 minutes 28 seconds on the test Mac. Linear SVM fitting takes most of the time. Plotting can take longer on the first run while Matplotlib indexes fonts. These are estimates, not time limits. Each evaluation prints the batch number. Rerunning replaces local predictions and derived outputs.
+Allow roughly 10–20 minutes on a similar Mac, excluding setup. The model run took 9 minutes 28 seconds on the test Mac. Linear SVM fitting takes most of the time. Plotting can take longer on the first run while Matplotlib indexes fonts. Runtime varies by computer. Each evaluation prints the batch number. Rerunning replaces local predictions and derived outputs.
 
 | Command | What it does | Typical time budget |
 |---|---|---|
@@ -68,7 +74,7 @@ The PCA plots use one pooled projection to make the panels comparable. The first
 | Bagged trees | 50 decision trees, full-size bootstrap samples, all features, seed 42, four workers |
 | Corrected RBF | Reuse the same fitted RBF SVM after adjusting the incoming features |
 
-The experiment keeps the RBF classifier fixed to isolate the effect of changing its inputs. The [alignment code](src/drift.py) uses a variant of [CORAL](https://arxiv.org/abs/1612.01939). It maps the target toward the historical data. For each covariance matrix, decompose it as Q diag(d) Qᵀ and replace each eigenvalue by (max(d, 0) + 0.1) raised to the required power. The ridge term keeps near-zero eigenvalues from dominating the inverse.
+The same fitted RBF classifier makes both predictions for each reading. Only its input changes. The [alignment code](src/drift.py) uses a variant of [CORAL](https://arxiv.org/abs/1612.01939). It maps the target toward the historical data. For each covariance matrix, decompose it as Q diag(d) Qᵀ and replace each eigenvalue by (max(d, 0) + 0.1) raised to the required power. The ridge term keeps near-zero eigenvalues from dominating the inverse.
 
 1. Subtract the target mean and multiply by the regularized inverse square root of the target covariance.
 2. Multiply by the regularized square root of the training covariance and add the training mean.
@@ -107,6 +113,34 @@ Batch 10 has 3,600 readings, compared with 294 and 470 in batches 8 and 9. This 
 
 A retrospective check separated the two adjustments. Out of 470 readings, the original classifier got 362 right, the mean shift alone 361, the covariance adjustment alone 342 and both together 350. For acetaldehyde those counts were 74, 74, 55 and 58. The covariance adjustment accounts for most of this loss. One possible explanation is that matching the overall distribution moved a particular gas across a decision boundary. The experiment does not identify a physical cause. This check was performed after inspecting errors and was not used to select settings.
 
+## Checking the SVM settings on historical data
+
+After the main experiment, a separate check used batch 1 for fitting and batch 2 for validation. Run `python src/validation.py` after extracting the dataset to regenerate [validation.csv](results/validation.csv). The script reads only those two batches. It compares C values of 0.1, 1 and 10 using six-class macro F1.
+
+| Model | C = 0.1 | C = 1 | C = 10 |
+|---|---:|---:|---:|
+| Linear SVM | **0.7413** | 0.7255 | 0.6886 |
+| RBF SVM | 0.5200 | **0.6358** | 0.5700 |
+
+On this split, the linear model favoured stronger regularization while the RBF model favoured its original setting. Both models in the paper used C = 1. This later check did not select the settings for that experiment or change its scores.
+
+## Reproducing the run on Linux
+
+The [manual workflow](.github/workflows/reproduce.yml) installs the pinned dependencies on a GitHub-hosted Ubuntu runner, checks the downloaded UCI archive against its SHA-256 digest and runs the Python scripts. It compares the regenerated metric tables with the Mac results to an absolute tolerance of 1e-10. The runner keeps the raw data and row-level predictions out of Git.
+
+### What reproduced on another computer
+
+The [Ubuntu 24.04 run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/runs/53012178214) installed the dependencies, verified the UCI download, fitted all models, redrew the figures and passed the consistency check on all 48 confusion matrices. The final cross-platform equality check failed for Linear SVM. The other five methods showed zero differences at the six decimals displayed in the log.
+
+| Linear SVM accuracy | Mac | Ubuntu |
+|---|---:|---:|
+| Batch 6 | 77.35% | 77.26% |
+| Batch 7 | 86.02% | 86.00% |
+| Batch 10 | 71.17% | 71.11% |
+| Eight-batch mean | 83.47% | 83.45% |
+
+The largest absolute macro F1 difference for Linear SVM was 0.002334. The cause is unresolved. The paper and archived results use the Mac run. The strict comparison remains enabled so the difference stays visible. The two RBF variants gave the same reported scores on both machines.
+
 ## File guide
 
 - `src/` contains the six commands above and `drift.py`, the shared transformation. Model definitions live together in `evaluate.py` so they use the same split.
@@ -119,10 +153,10 @@ A retrospective check separated the two adjustments. Out of 470 readings, the or
 
 ## Group record and disclosure
 
-Group 02 is the assignment identifier. This public practice copy omits student identifiers. Codex generated the software, ran the experiments, interpreted the errors and wrote the documentation and paper. No student authorship or individual contributions are claimed. The release named `final` archives this practice version.
+The roster identifies the three students assigned to Group 02. The group has not supplied an individual contribution record. Codex generated the software, ran the experiments, interpreted the errors and wrote the documentation and paper. No student authorship or individual contributions are claimed. The release named `final` archives this practice version.
 
 ## Sources and licensing
 
 - Alexander Vergara (2012), [Gas Sensor Array Drift Dataset](https://doi.org/10.24432/C5RP6W), UCI Machine Learning Repository. The source data are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The aggregate tables and plots derive from standardized measurements and model predictions.
 - Baochen Sun, Jiashi Feng and Kate Saenko (2016), [Correlation Alignment for Unsupervised Domain Adaptation](https://arxiv.org/abs/1612.01939). This is the background for the alignment method.
-- The group has not chosen a software licence. No separate software licence is granted here.
+- The dataset licence covers the source data. The group has yet to choose a software licence.
