@@ -1,0 +1,49 @@
+name: Reproduce practice results
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.2'
+      - name: Install dependencies and verify archived scores
+        run: |
+          python -m pip install -r requirements.txt
+          python src/verify.py
+      - name: Fetch and check UCI archive on the runner
+        run: |
+          curl -fsSL --max-time 180 --retry 2 https://archive.ics.uci.edu/ml/machine-learning-databases/00224/Dataset.zip -o "$RUNNER_TEMP/Dataset.zip"
+          echo "91e8f466f202e7a093d657673ce47311c3e90416f7df3057966058961c351fe4  $RUNNER_TEMP/Dataset.zip" | sha256sum -c -
+          python -m zipfile -e "$RUNNER_TEMP/Dataset.zip" data
+          python src/preprocess.py
+      - name: Reproduce all models and charts
+        run: |
+          cp results/metrics.csv "$RUNNER_TEMP/original.csv"
+          python src/validation.py
+          python src/pca_drift.py
+          python -u src/evaluate.py
+          python src/errors.py
+          python src/charts.py
+          python src/verify.py
+      - name: Compare scores with the Mac run
+        run: |
+          python - <<'PY'
+          import os, pandas as pd
+          ref = pd.read_csv(os.environ['RUNNER_TEMP'] + '/original.csv', index_col=0)
+          actual = pd.read_csv('results/metrics.csv', index_col=0)
+          delta = (actual[ref.columns] - ref).abs()
+          print('Largest absolute differences per metric family')
+          print(delta.max())
+          pd.testing.assert_frame_equal(ref, actual[ref.columns], atol=1e-10, rtol=0)
+          PY
