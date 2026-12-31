@@ -1,0 +1,128 @@
+# Gas identification as sensors age
+
+**SMVDU · Machine Learning · CSL DC 305 · Group 02**
+
+> **AI-generated practice repository.** Codex wrote and ran this code, produced the tables and figures, and wrote the paper and this README. The course restricts AI use to language correction and debugging. This material exceeds that allowance. It cannot be represented as independent student work or a completed submission.
+
+An electronic nose uses sensor readings to tell six gases apart. A classifier trained when the sensors are new may make different mistakes months later. This experiment asks whether an adjustment based on an incoming batch of unlabelled readings helps a classifier trained on earlier batches.
+
+**The answer depended on the batch.** Partial covariance alignment raised the RBF SVM’s mean accuracy from **83.20% to 83.67%**. Across the last three batches the mean slipped from **78.21% to 78.04%**. On batch 10 alone, the adjustment recovered 86 more correct predictions than it lost.
+
+[Five-page practice paper](paper/Gas-Drift-Practice.pdf) · [Performance table](results/metrics.csv) · [Batch 9 errors](results/changes9.csv) · [Full confusion matrices](results/matrix_all.png) · [Data instructions](data/README.md)
+
+![Accuracy and macro F1 for each model and test batch](results/overview.png)
+
+## Reproduce the experiment
+
+The local runs used macOS and Python 3.13.2. Run commands from the repository root. Python 3.13, a terminal and internet access for setup are required. The six directly imported scientific packages are pinned in [requirements.txt](requirements.txt).
+
+```sh
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python src/verify.py
+```
+
+The last command checks the included aggregate tables without downloading the dataset. It reconstructs accuracy and macro F1 from 48 confusion matrices and checks the batch means and paired changes. Run Python with assertions enabled.
+
+For a full run, download [UCI 224](https://archive.ics.uci.edu/dataset/224/gas+sensor+array+drift+dataset) and extract the archive into `data/` as described in [data/README.md](data/README.md). The first file must be `data/Dataset/batch1.dat`. Then run these commands in order.
+
+```sh
+python src/preprocess.py
+python src/pca_drift.py
+python src/evaluate.py
+python src/errors.py
+python src/charts.py
+python src/verify.py
+```
+
+Allow roughly 10–20 minutes on a similar Mac, excluding setup. The model run took 9 minutes 28 seconds on the test Mac. Linear SVM fitting takes most of the time. Plotting can take longer on the first run while Matplotlib indexes fonts. These are estimates, not time limits. Each evaluation prints the batch number. Rerunning replaces local predictions and derived outputs.
+
+| Command | What it does | Typical time budget |
+|---|---|---|
+| `python src/preprocess.py` | Checks gas IDs, feature counts and finite values, prints all split sizes | 5–30 s |
+| `python src/pca_drift.py` | Creates the full and zoomed PCA figures | 10–90 s |
+| `python src/evaluate.py` | Fits the models, calls `drift.py`, saves private predictions and batch 9 diagnostics | 7–18 min |
+| `python src/errors.py` | Computes the six aggregate CSV tables below | 5–30 s |
+| `python src/charts.py` | Draws the comparison, class counts and confusion matrices | 15–90 s |
+| `python src/verify.py` | Checks the aggregate results independently | 2–15 s |
+
+## What a fair comparison requires
+
+The [UCI dataset](https://doi.org/10.24432/C5RP6W) contains 13,910 readings, 128 features and ten chronological batches over 36 months. Each row starts with the true gas ID followed by 128 indexed measurements. The loader rejects incomplete or non-finite readings. All ten files passed. Gas IDs 1–6 are ethanol, ethylene, ammonia, acetaldehyde, acetone and toluene, in that order.
+
+For each test batch T from 3 through 10, train on batches 1 through T−1. The scaler learns its mean and standard deviation from those earlier readings. A previously tested batch enters training only when it is in the past. A random split would mix sensor ages.
+
+![Common PCA projection of all batches](results/sensor_drift_detail.png)
+
+The PCA plots use one pooled projection to make the panels comparable. The first two components explain 68.56% of variance. The closer view leaves 140 points outside the frame. The [full plot](results/sensor_drift.png) includes them. No classifier uses this pooled transform. Differences in gas mix and concentration can also change these distributions, so the plots alone cannot establish physical aging.
+
+### Models and the adjustment
+
+| Model | Fixed settings |
+|---|---|
+| Majority baseline | Predict the most common historical label for every reading |
+| LDA | Singular value decomposition solver, empirical priors |
+| Linear SVM | LinearSVC, C = 1, primal solver, 10,000 iterations maximum, seed 42 |
+| RBF SVM | SVC, C = 1, gamma = scale |
+| Bagged trees | 50 decision trees, full-size bootstrap samples, all features, seed 42, four workers |
+| Corrected RBF | Reuse the same fitted RBF SVM after adjusting the incoming features |
+
+The experiment keeps the RBF classifier fixed to isolate the effect of changing its inputs. The [alignment code](src/drift.py) uses a variant of [CORAL](https://arxiv.org/abs/1612.01939). It maps the target toward the historical data. For each covariance matrix, decompose it as Q diag(d) Qᵀ and replace each eigenvalue by (max(d, 0) + 0.1) raised to the required power. The ridge term keeps near-zero eigenvalues from dominating the inverse.
+
+1. Subtract the target mean and multiply by the regularized inverse square root of the target covariance.
+2. Multiply by the regularized square root of the training covariance and add the training mean.
+3. Move each target reading 25% of the way toward that aligned position. The partial step limits the shift when gas proportions differ.
+
+This requires the whole incoming batch before prediction. It uses no target labels for alignment. No hyperparameter search was performed. The ridge and blend are fixed exploratory choices. The earlier uncorrected scores were already known before the correction was implemented. The experiments were rerun for verification, so these are exploratory results, not a blind final test.
+
+## Results and trade-offs
+
+Each of the eight batches has equal weight. Macro F1 averages six class F1 scores, with zero assigned to an undefined score. Toluene is absent from batches 3–5. This convention can lower macro F1 even with high accuracy. The pooled matrices instead weight individual readings equally.
+
+| Model | Mean accuracy | Mean macro F1 | Accuracy, batches 8–10 | Macro F1, batches 8–10 |
+|---|---:|---:|---:|---:|
+| Majority | 18.89% | 0.0525 | 14.49% | 0.0420 |
+| LDA | 82.57% | 0.7678 | **80.03%** | **0.7999** |
+| Linear SVM | 83.47% | **0.7696** | 79.38% | 0.7721 |
+| RBF SVM | 83.20% | 0.7604 | 78.21% | 0.7661 |
+| Bagged trees | 70.82% | 0.6246 | 65.00% | 0.6073 |
+| Corrected RBF | **83.67%** | 0.7631 | 78.04% | 0.7681 |
+
+The corrected RBF had the highest mean accuracy. Linear SVM had the highest mean macro F1. LDA led both metrics over the final three batches. The small gaps do not establish a statistically reliable ranking. Published results that omit toluene are not directly comparable to this six-gas task.
+
+### What changed on the final three batches?
+
+| Batch | RBF accuracy | Corrected accuracy | Fixed | Newly wrong | Net correct |
+|---|---:|---:|---:|---:|---:|
+| [8](results/matrix_8.png) | 90.82% | 90.48% | 8 | 9 | −1 |
+| [9](results/matrix_9.png) | 77.02% | 74.47% | 4 | 16 | −12 |
+| [10](results/matrix_10.png) | 66.78% | 69.17% | 161 | 75 | +86 |
+
+Batch 10 has 3,600 readings, compared with 294 and 470 in batches 8 and 9. This explains how the adjustment can add 73 correct predictions across those three batches while lowering their equally weighted mean accuracy.
+
+![Batch 9 correct predictions by gas](results/batch9.png)
+
+**Batch 9 explains the main failure.** Acetaldehyde fell from 74 to 58 correct out of 75. Eight readings shifted to ethylene and eight to toluene. Four fixes elsewhere left 12 fewer correct predictions. The original RBF also struggled with toluene, identifying zero of 101 readings. Alignment recovered just one.
+
+A retrospective check separated the two adjustments. Out of 470 readings, the original classifier got 362 right, the mean shift alone 361, the covariance adjustment alone 342 and both together 350. For acetaldehyde those counts were 74, 74, 55 and 58. The covariance adjustment accounts for most of this loss. One possible explanation is that matching the overall distribution moved a particular gas across a decision boundary. The experiment does not identify a physical cause. This check was performed after inspecting errors and was not used to select settings.
+
+## File guide
+
+- `src/` contains the six commands above and `drift.py`, the shared transformation. Model definitions live together in `evaluate.py` so they use the same split.
+- `data/` contains setup instructions. Git excludes the dataset. `notebooks/` is reserved for optional exploration. No notebook is required.
+- `results/local/` holds the eight prediction files and the diagnostic predictions for batch 9. Git excludes these row-level files.
+- [metrics.csv](results/metrics.csv) contains both metrics per batch and their means. [counts.csv](results/counts.csv) contains the confusion counts. [classes.csv](results/classes.csv) reports support, recall and the most common wrong label. Missing recall means no observations of that gas.
+- [paired.csv](results/paired.csv) counts fixes, newly introduced errors and changes from one wrong answer to another. [ablation9.csv](results/ablation9.csv) gives correct counts for the four diagnostic variants. [changes9.csv](results/changes9.csv) lists transitions by gas ID.
+- `results/matrix_3.png` through `matrix_10.png` show six classifiers per batch. Rows are actual gases, columns are predictions, and shading indicates the share within each row. [All batches](results/matrix_all.png) and [late batches](results/matrix_late.png) pool the counts. The remaining figures appear above.
+- [Gas identification across ten sensor batches](paper/Gas-Drift-Practice.pdf) is the five-page AI-authored IEEE practice paper. It includes the PCA projection, model comparison, batch 9 confusion matrices and batch 10 error breakdown.
+
+## Group record and disclosure
+
+Group 02 is the assignment identifier. This public practice copy omits student identifiers. Codex generated the software, ran the experiments, interpreted the errors and wrote the documentation and paper. No student authorship or individual contributions are claimed. The release named `final` archives this practice version.
+
+## Sources and licensing
+
+- Alexander Vergara (2012), [Gas Sensor Array Drift Dataset](https://doi.org/10.24432/C5RP6W), UCI Machine Learning Repository. The source data are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The aggregate tables and plots derive from standardized measurements and model predictions.
+- Baochen Sun, Jiashi Feng and Kate Saenko (2016), [Correlation Alignment for Unsupervised Domain Adaptation](https://arxiv.org/abs/1612.01939). This is the background for the alignment method.
+- The group has not chosen a software licence. No separate software licence is granted here.

@@ -1,0 +1,14 @@
+data/*
+!data/README.md
+results/local/
+*.dat
+*.zip
+.venv/
+.env*
+*.pem
+*.key
+.DS_Store
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.ruff_cache/
