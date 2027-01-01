@@ -128,7 +128,11 @@ On this split, the linear model favoured stronger regularization while the RBF m
 
 The [manual workflow](.github/workflows/reproduce.yml) installs the pinned dependencies on a GitHub-hosted Ubuntu runner, checks the downloaded UCI archive against its SHA-256 digest and runs the Python scripts. It compares the regenerated metric tables with the Mac results to an absolute tolerance of 1e-10. The runner keeps the raw data and row-level predictions out of Git.
 
-### What reproduced on another computer
+### Verified replication
+
+The [updated Ubuntu run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/runs/53087777400) passed the score comparison for all six models and exactly matched the Linear SVM prediction sequences for all eight batches. The correction at the end of the paper supersedes the original linear scores.
+
+### Original solver comparison before the fix
 
 The [Ubuntu 24.04 run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/runs/53012178214) installed the dependencies, verified the UCI download, fitted all models, redrew the figures and passed the consistency check on all 48 confusion matrices. The final cross-platform equality check failed for Linear SVM. The other five methods showed zero differences at the six decimals displayed in the log.
 
