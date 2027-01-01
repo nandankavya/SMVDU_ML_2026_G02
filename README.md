@@ -42,13 +42,13 @@ python src/charts.py
 python src/verify.py
 ```
 
-Allow roughly 10–20 minutes on a similar Mac, excluding setup. The model run took 9 minutes 28 seconds on the test Mac. Linear SVM fitting takes most of the time. Plotting can take longer on the first run while Matplotlib indexes fonts. Runtime varies by computer. Each evaluation prints the batch number. Rerunning replaces local predictions and derived outputs.
+Allow roughly 10–20 minutes on a similar Mac, excluding setup. The earlier solver took about nine minutes. The updated solver usually finishes sooner. Plotting can take longer on the first run while Matplotlib indexes fonts. Runtime varies by computer. Each evaluation prints the batch number. Rerunning replaces local predictions and derived outputs.
 
 | Command | What it does | Typical time budget |
 |---|---|---|
 | `python src/preprocess.py` | Checks gas IDs, feature counts and finite values, prints all split sizes | 5–30 s |
 | `python src/pca_drift.py` | Creates the full and zoomed PCA figures | 10–90 s |
-| `python src/evaluate.py` | Fits the models, calls `drift.py`, saves private predictions and batch 9 diagnostics | 7–18 min |
+| `python src/evaluate.py` | Fits the models, calls `drift.py`, saves private predictions and batch 9 diagnostics | 1–10 min |
 | `python src/errors.py` | Computes the six aggregate CSV tables below | 5–30 s |
 | `python src/charts.py` | Draws the comparison, class counts and confusion matrices | 15–90 s |
 | `python src/verify.py` | Checks the aggregate results independently | 2–15 s |
@@ -69,7 +69,7 @@ The PCA plots use one pooled projection to make the panels comparable. The first
 |---|---|
 | Majority baseline | Predict the most common historical label for every reading |
 | LDA | Singular value decomposition solver, empirical priors |
-| Linear SVM | LinearSVC, C = 1, primal solver, 10,000 iterations maximum, seed 42 |
+| Linear SVM | One-vs-rest primal squared hinge, C = 1, damped Newton solver in src/linear.py |
 | RBF SVM | SVC, C = 1, gamma = scale |
 | Bagged trees | 50 decision trees, full-size bootstrap samples, all features, seed 42, four workers |
 | Corrected RBF | Reuse the same fitted RBF SVM after adjusting the incoming features |
@@ -90,7 +90,7 @@ Each of the eight batches has equal weight. Macro F1 averages six class F1 score
 |---|---:|---:|---:|---:|
 | Majority | 18.89% | 0.0525 | 14.49% | 0.0420 |
 | LDA | 82.57% | 0.7678 | **80.03%** | **0.7999** |
-| Linear SVM | 83.47% | **0.7696** | 79.38% | 0.7721 |
+| Linear SVM | 83.35% | **0.7688** | 79.15% | 0.7702 |
 | RBF SVM | 83.20% | 0.7604 | 78.21% | 0.7661 |
 | Bagged trees | 70.82% | 0.6246 | 65.00% | 0.6073 |
 | Corrected RBF | **83.67%** | 0.7631 | 78.04% | 0.7681 |
@@ -139,7 +139,9 @@ The [Ubuntu 24.04 run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/
 | Batch 10 | 71.17% | 71.11% |
 | Eight-batch mean | 83.47% | 83.45% |
 
-The largest absolute macro F1 difference for Linear SVM was 0.002334. The cause is unresolved. The paper and archived results use the Mac run. The strict comparison remains enabled so the difference stays visible. The two RBF variants gave the same reported scores on both machines.
+The original LinearSVC run differed by up to 0.002334 macro F1. The table above and the five-page paper document the original Mac experiment. The current results and figures use a revised numerical solver. No test labels enter the solver.
+
+The new implementation keeps the same one-vs-rest squared-hinge objective, unit intercept penalty and C. It uses a damped Newton step and stops only when the gradient norm is below 1e-7. It rejects predictions whose top-two score gap is too small relative to the residual bound. This checks optimization accuracy, not generalization. The workflow retains the 1e-10 score comparison and also checks all eight predicted label sequences against Mac SHA-256 digests in batch order in `results/linear.sha256`.
 
 ## File guide
 

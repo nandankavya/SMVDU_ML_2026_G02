@@ -47,3 +47,14 @@ jobs:
           print(delta.max())
           pd.testing.assert_frame_equal(ref, actual[ref.columns], atol=1e-10, rtol=0)
           PY
+      - name: Verify each Linear SVM prediction sequence against Mac
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, pandas as pd
+          for t in range(3,11):
+              labels = pd.read_csv(f'results/local/predictions{t}.csv').linear_svm
+              digest = hashlib.sha256(bytes(labels.tolist())).hexdigest()
+              expected = pathlib.Path('results/linear.sha256').read_text().splitlines()[t-3]
+              assert digest == expected, f'Prediction mismatch on batch {t}'
+              print('Matched batch',t,len(labels))
+          PY

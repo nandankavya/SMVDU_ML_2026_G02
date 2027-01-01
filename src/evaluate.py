@@ -9,10 +9,11 @@ from joblib import parallel_backend
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.ensemble import BaggingClassifier
 from sklearn.exceptions import ConvergenceWarning
-from sklearn.svm import SVC, LinearSVC
+from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 
 from drift import correct
+from linear import linear_predict
 from preprocess import load_batches, prepare_split
 
 D = Path(__file__).resolve().parents[1] / "results" / "local"
@@ -53,12 +54,7 @@ def run():
                 n_jobs=4,
             )
             p["bagging"] = bag.fit(x, y).predict(z)
-        print("Fitting LinearSVC", t, flush=True)
-        p["linear_svm"] = (
-            LinearSVC(C=1, dual=False, random_state=42, max_iter=10000)
-            .fit(x, y)
-            .predict(z)
-        )
+        p["linear_svm"] = linear_predict(x, y, z)
         truth = batches[t][1]
         pd.DataFrame(dict(truth=truth, **p)).to_csv(
             D / f"predictions{t}.csv", index=False

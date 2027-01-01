@@ -9,8 +9,9 @@ from sklearn.datasets import load_svmlight_file
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC, LinearSVC
+from sklearn.svm import SVC
 
+from linear import linear_predict
 from preprocess import DATA
 
 
@@ -34,12 +35,11 @@ def main():
     rows = []
     for kernel in ("linear", "rbf"):
         for c in (0.1, 1.0, 10.0):
-            model = (
-                LinearSVC(C=c, dual=False, random_state=42, max_iter=100000)
+            pred = (
+                linear_predict(x, y, z, c)
                 if kernel == "linear"
-                else SVC(kernel="rbf", C=c, gamma="scale")
+                else SVC(kernel="rbf", C=c, gamma="scale").fit(x, y).predict(z)
             )
-            pred = model.fit(x, y).predict(z)
             rows.append(
                 [
                     kernel,
