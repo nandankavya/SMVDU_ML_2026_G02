@@ -34,6 +34,7 @@ To check the published numbers without retraining, run the last command after in
 For a full run, download [UCI 224](https://archive.ics.uci.edu/dataset/224/gas+sensor+array+drift+dataset) and extract the archive into `data/` as described in [data/README.md](data/README.md). The first file must be `data/Dataset/batch1.dat`. Then run these commands in order.
 
 ```sh
+python src/check_protocol.py
 python src/preprocess.py
 python src/pca_drift.py
 python src/evaluate.py
@@ -46,6 +47,7 @@ Allow roughly 10–20 minutes on a similar Mac, excluding setup. The earlier sol
 
 | Command | What it does | Typical time budget |
 |---|---|---|
+| `python src/check_protocol.py` | Tests the eight split boundaries on synthetic data without reading UCI labels | 2–15 s |
 | `python src/preprocess.py` | Checks gas IDs, feature counts and finite values, prints all split sizes | 5–30 s |
 | `python src/pca_drift.py` | Creates the full and zoomed PCA figures | 10–90 s |
 | `python src/evaluate.py` | Fits the models, calls `drift.py`, saves private predictions and batch 9 diagnostics | 1–10 min |
@@ -80,7 +82,15 @@ The same fitted RBF classifier makes both predictions for each reading. Only its
 2. Multiply by the regularized square root of the training covariance and add the training mean.
 3. Move each target reading 25% of the way toward that aligned position. The partial step limits the shift when gas proportions differ.
 
-This requires the whole incoming batch before prediction. It uses no target labels for alignment. No hyperparameter search was performed. The ridge and blend are fixed exploratory choices. The earlier uncorrected scores were already known before the correction was implemented. The experiments were rerun for verification, so these are exploratory results, not a blind final test.
+This requires the whole incoming batch before prediction. It uses no target labels for alignment. The main comparison used fixed settings. The ridge and blend are fixed exploratory choices. The earlier uncorrected scores were already known before the correction was implemented. This makes the comparison exploratory.
+
+### When were the labels available?
+
+The UCI files contain labels. The loader checks that they are valid gas IDs. For each batch, `predict_batch` receives only the earlier labelled history and current features. It rejects missing or extra training batches. The caller attaches the current labels after all six methods and any diagnostic variants have returned. The scoring script reads the saved predictions. Each batch contributes one score per method to the reported mean.
+
+A single pass through a script cannot restore a blind test. We had seen the uncorrected scores before developing alignment. We examined batch 9 errors before choosing that diagnostic and checked regularization afterwards. Reproduction runs check that the code produces the same answers. They provide no new test evidence.
+
+For a prospective check, freeze the code and settings before receiving a new batch. Save predictions before obtaining its labels, then score once and report the result separately. All eight assigned batches have already been examined. A new batch would require instructor approval as supplementary evidence.
 
 ## Results and trade-offs
 
@@ -136,7 +146,7 @@ The new implementation keeps the same one-vs-rest squared-hinge objective, unit 
 
 ## File guide
 
-- `src/` contains the six commands above and `drift.py`, the shared transformation. Model definitions live together in `evaluate.py` so they use the same split.
+- `src/` contains the seven commands above and `drift.py`, the shared transformation. Model definitions live together in `evaluate.py` so they use the same split.
 - `data/` contains setup instructions. Git excludes the dataset. `notebooks/` is reserved for optional exploration. No notebook is required.
 - `results/local/` holds the eight prediction files and the diagnostic predictions for batch 9. Git excludes these row-level files.
 - [metrics.csv](results/metrics.csv) contains both metrics per batch and their means. [counts.csv](results/counts.csv) contains the confusion counts. [classes.csv](results/classes.csv) reports support, recall and the most common wrong label. Missing recall means no observations of that gas.
