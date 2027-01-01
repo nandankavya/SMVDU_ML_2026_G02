@@ -12,9 +12,9 @@
 
 A sensor that recognised a gas correctly when it was new may misidentify it months later. Can we use a fresh batch of unlabelled readings to improve an older classifier? This experiment tests that question on six gases over 36 months.
 
-**The result depends on which batches you measure.** Adjusting the inputs raised the RBF SVM’s mean accuracy across eight batches from **83.20% to 83.67%**. Across the last three, it fell from **78.21% to 78.04%**. The difference is easiest to see in two batches. Batch 9 lost 12 correct predictions out of 470. Batch 10 gained 86 out of 3,600. The smaller batch lost a larger share of its readings than the larger batch gained.
+**At C = 1, the result depends on which batches you measure.** Adjusting the inputs raised the RBF SVM’s mean accuracy across eight batches from **83.20% to 83.67%**. Across the last three, it fell from **78.21% to 78.04%**. The difference is easiest to see in two batches. Batch 9 lost 12 correct predictions out of 470. Batch 10 gained 86 out of 3,600. The smaller batch lost a larger share of its readings than the larger batch gained.
 
-[Five-page practice paper](paper/Gas-Drift-Practice.pdf) · [Performance table](results/metrics.csv) · [Batch 9 errors](results/changes9.csv) · [Full confusion matrices](results/matrix_all.png) · [Data instructions](data/README.md)
+[Nested comparison](#supplementary-nested-walk-forward-validation) · [Practice paper](paper/Gas-Drift-Practice.pdf) · [Performance table](results/metrics.csv) · [Batch 9 errors](results/changes9.csv) · [Full confusion matrices](results/matrix_all.png) · [Data instructions](data/README.md)
 
 ![Accuracy and macro F1 for each model and test batch](results/overview.png)
 
@@ -92,7 +92,7 @@ A single pass through a script cannot restore a blind test. We had seen the unco
 
 For a prospective check, freeze the code and settings before receiving a new batch. Save predictions before obtaining its labels, then score once and report the result separately. All eight assigned batches have already been examined. A new batch would require instructor approval as supplementary evidence.
 
-## Results and trade-offs
+## Fixed-setting results and trade-offs
 
 Each of the eight batches has equal weight. Macro F1 averages six class F1 scores, with zero assigned to an undefined score. Toluene is absent from batches 3–5. This convention can lower macro F1 even with high accuracy. The pooled matrices instead weight individual readings equally.
 
@@ -105,7 +105,7 @@ Each of the eight batches has equal weight. Macro F1 averages six class F1 score
 | Bagged trees | 70.82% | 0.6246 | 65.00% | 0.6073 |
 | Corrected RBF | **83.67%** | 0.7631 | 78.04% | 0.7681 |
 
-The corrected RBF had the highest mean accuracy. Linear SVM had the highest mean macro F1. LDA led both metrics over the final three batches. The small gaps do not establish a statistically reliable ranking. Published results that omit toluene are not directly comparable to this six-gas task.
+Among fixed models, the corrected RBF had the highest mean accuracy. Linear SVM had the highest mean macro F1. LDA led both metrics over the final three batches. The small gaps do not establish a statistically reliable ranking. Published results that omit toluene are not directly comparable to this six-gas task.
 
 ### What changed on the final three batches?
 
@@ -132,7 +132,7 @@ After the main experiment, a separate check used batch 1 for fitting and batch 2
 | Linear SVM | **0.7413** | 0.7255 | 0.6952 |
 | RBF SVM | 0.5200 | **0.6358** | 0.5700 |
 
-On this split, the linear model favoured stronger regularization while the RBF model favoured its original setting. Both models in the paper used C = 1. This later check did not select the settings for that experiment or change its scores.
+On this split, the linear model favoured stronger regularization while the RBF model favoured its original setting. Both SVMs in the original comparison used C = 1. This later check did not select the settings for that experiment or change its scores.
 
 ## Reproducing the run on Linux
 
@@ -144,6 +144,36 @@ The [updated Ubuntu run](https://github.com/nandankavya/SMVDU_ML_2026_G02/action
 
 The new implementation keeps the same one-vs-rest squared-hinge objective, unit intercept penalty and C. It uses a damped Newton step and stops only when the gradient norm is below 1e-7. It rejects predictions whose top-two score gap is too small relative to the residual bound. This checks optimization accuracy, not generalization. The workflow retains the 1e-10 score comparison and also checks all eight predicted label sequences against Mac SHA-256 digests in batch order in `results/linear.sha256`.
 
+## Supplementary nested walk-forward validation
+
+For each batch T, train on 1 through T−2 and validate on T−1. Choose C separately for each SVM from 0.1, 1 and 10 by six-class macro F1, breaking ties toward the smaller C. Fit the scaler again and retrain on 1 through T−1. The corrected RBF uses the same fitted RBF and changes only the input. All earlier fixed-setting results remain available. This retrospective experiment cannot create an unseen test set.
+
+Run these commands from the repository root after data setup. The first took about 39 seconds on the Mac with single-threaded BLAS. The second takes a few seconds and also works with the published CSVs alone.
+
+```sh
+VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python src/walk_forward.py
+python src/check_walk.py
+```
+
+Each cell shows accuracy (%) / macro F1. All averages batches 3–10 equally. Late averages batches 8–10.
+
+| Batch | Linear C | RBF C | Linear | RBF | Aligned RBF |
+|---|---:|---:|---:|---:|---:|
+| 3 | 0.1 | 1 | 86.38/0.7163 | 88.27/0.7316 | 88.21/0.7309 |
+| 4 | 1 | 10 | 72.67/0.6265 | 87.58/0.7515 | 85.71/0.7270 |
+| 5 | 0.1 | 1 | 99.49/0.8277 | 96.95/0.8088 | 97.46/0.8120 |
+| 6 | 0.1 | 1 | 78.22/0.6670 | 72.39/0.6315 | 74.61/0.6418 |
+| 7 | 1 | 10 | 85.77/0.8674 | 87.71/0.8780 | 87.19/0.8742 |
+| 8 | 1 | 10 | 90.82/0.8692 | 91.50/0.8999 | 88.44/0.8565 |
+| 9 | 0.1 | 10 | 76.60/0.7553 | 77.23/0.7509 | 72.77/0.7067 |
+| 10 | 0.1 | 10 | 75.97/0.7525 | 73.00/0.7283 | 73.36/0.7339 |
+| All | -- | -- | 83.24/0.7602 | 84.33/0.7726 | 83.47/0.7604 |
+| Late | -- | -- | 81.13/0.7924 | 80.58/0.7930 | 78.19/0.7657 |
+
+Tuning raised raw RBF accuracy from 83.20% to 84.33% and macro F1 from 0.7604 to 0.7726. On batch 10, tuning alone added 224 correct predictions. Alignment added another 12. Across all eight batches, alignment lowered tuned RBF accuracy by 0.86 percentage points. The fixed-C gain therefore does not generalize to this tuning rule.
+
+The first command writes [48 validation trials](results/walk_grid.csv), [24 outer scores](results/walk_scores.csv), [confusion counts](results/walk_counts.csv) and ignored local predictions. The second checks the splits, choices, counts and fixed-C matches, then builds the [per-batch comparison](results/walk_comparison.csv). Positive deltas favour tuning within each method.
+
 ## File guide
 
 - `src/` contains the seven commands above and `drift.py`, the shared transformation. Model definitions live together in `evaluate.py` so they use the same split.
@@ -152,7 +182,7 @@ The new implementation keeps the same one-vs-rest squared-hinge objective, unit 
 - [metrics.csv](results/metrics.csv) contains both metrics per batch and their means. [counts.csv](results/counts.csv) contains the confusion counts. [classes.csv](results/classes.csv) reports support, recall and the most common wrong label. Missing recall means no observations of that gas.
 - [paired.csv](results/paired.csv) counts fixes, newly introduced errors and changes from one wrong answer to another. [ablation9.csv](results/ablation9.csv) gives correct counts for the four diagnostic variants. [changes9.csv](results/changes9.csv) lists transitions by gas ID.
 - `results/matrix_3.png` through `matrix_10.png` show six classifiers per batch. Rows are actual gases, columns are predictions, and shading indicates the share within each row. [All batches](results/matrix_all.png) and [late batches](results/matrix_late.png) pool the counts. The remaining figures appear above.
-- [Gas identification across ten sensor batches](paper/Gas-Drift-Practice.pdf) is the five-page AI-authored IEEE practice paper. It includes the PCA projection, model comparison, batch 9 confusion matrices and batch 10 error breakdown.
+- [Gas identification across ten sensor batches](paper/Gas-Drift-Practice.pdf) is the AI-authored IEEE practice paper. It includes the PCA projection, model comparison, batch 9 confusion matrices and batch 10 error breakdown.
 
 ## Group record and disclosure
 
