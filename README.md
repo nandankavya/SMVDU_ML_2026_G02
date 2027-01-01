@@ -130,20 +130,7 @@ The [manual workflow](.github/workflows/reproduce.yml) installs the pinned depen
 
 ### Verified replication
 
-The [updated Ubuntu run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/runs/53087777400) passed the score comparison for all six models and exactly matched the Linear SVM prediction sequences for all eight batches. The correction at the end of the paper supersedes the original linear scores.
-
-### Original solver comparison before the fix
-
-The [Ubuntu 24.04 run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/runs/53012178214) installed the dependencies, verified the UCI download, fitted all models, redrew the figures and passed the consistency check on all 48 confusion matrices. The final cross-platform equality check failed for Linear SVM. The other five methods showed zero differences at the six decimals displayed in the log.
-
-| Linear SVM accuracy | Mac | Ubuntu |
-|---|---:|---:|
-| Batch 6 | 77.35% | 77.26% |
-| Batch 7 | 86.02% | 86.00% |
-| Batch 10 | 71.17% | 71.11% |
-| Eight-batch mean | 83.47% | 83.45% |
-
-The original LinearSVC run differed by up to 0.002334 macro F1. The table above and the five-page paper document the original Mac experiment. The current results and figures use a revised numerical solver. No test labels enter the solver.
+The [updated Ubuntu run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/runs/53087777400) passed the score comparison for all six models and exactly matched the Linear SVM prediction sequences for all eight batches. The paper, figures and tables use these verified results.
 
 The new implementation keeps the same one-vs-rest squared-hinge objective, unit intercept penalty and C. It uses a damped Newton step and stops only when the gradient norm is below 1e-7. It rejects predictions whose top-two score gap is too small relative to the residual bound. This checks optimization accuracy, not generalization. The workflow retains the 1e-10 score comparison and also checks all eight predicted label sequences against Mac SHA-256 digests in batch order in `results/linear.sha256`.
 
