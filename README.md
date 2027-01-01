@@ -29,7 +29,7 @@ python -m pip install -r requirements.txt
 python src/verify.py
 ```
 
-To check the published numbers without retraining, run the last command after installation. It reconstructs accuracy and macro F1 from 48 confusion matrices and checks the batch means and paired changes. Run Python with assertions enabled.
+To check the published numbers without retraining, run the last command after installation. It reconstructs accuracy and macro F1 from 48 confusion matrices and checks the batch means, paired changes and six validation scores against the README. Run Python with assertions enabled.
 
 For a full run, download [UCI 224](https://archive.ics.uci.edu/dataset/224/gas+sensor+array+drift+dataset) and extract the archive into `data/` as described in [data/README.md](data/README.md). The first file must be `data/Dataset/batch1.dat`. Then run these commands in order.
 
@@ -119,7 +119,7 @@ After the main experiment, a separate check used batch 1 for fitting and batch 2
 
 | Model | C = 0.1 | C = 1 | C = 10 |
 |---|---:|---:|---:|
-| Linear SVM | **0.7413** | 0.7255 | 0.6886 |
+| Linear SVM | **0.7413** | 0.7255 | 0.6952 |
 | RBF SVM | 0.5200 | **0.6358** | 0.5700 |
 
 On this split, the linear model favoured stronger regularization while the RBF model favoured its original setting. Both models in the paper used C = 1. This later check did not select the settings for that experiment or change its scores.
@@ -146,10 +146,31 @@ The new implementation keeps the same one-vs-rest squared-hinge objective, unit 
 
 ## Group record and disclosure
 
-The roster identifies the three students assigned to Group 02. The group has not supplied an individual contribution record. Codex generated the software, ran the experiments, interpreted the errors and wrote the documentation and paper. No student authorship or individual contributions are claimed. The release named `final` archives this practice version.
+The roster identifies the three students assigned to Group 02. Kavya Nandan coordinated requests for model comparisons, reproducibility checks and the final review. The following responsibilities are proposed for independent review. Completion has not been confirmed.
+
+| Member | Proposed review |
+|---|---|
+| Kavya Nandan | Coordinate the review, reproduce the run and reconcile the paper with the release |
+| Harsh Kumar Singh | Check gas labels, missing values, historical splits and training-only scaling |
+| Akshit Raj | Recompute late-batch errors and compare the matrices with the figures |
+
+Codex generated the software, ran the experiments, interpreted the errors and wrote the documentation and paper. The roster does not establish authorship of the implementation or paper. The release named `final` archives this practice version.
 
 ## Sources and licensing
 
 - Alexander Vergara (2012), [Gas Sensor Array Drift Dataset](https://doi.org/10.24432/C5RP6W), UCI Machine Learning Repository. The source data are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The aggregate tables and plots derive from standardized measurements and model predictions.
 - Baochen Sun, Jiashi Feng and Kate Saenko (2016), [Correlation Alignment for Unsupervised Domain Adaptation](https://arxiv.org/abs/1612.01939). This is the background for the alignment method.
-- The dataset licence covers the source data. The group has yet to choose a software licence.
+- No separate software licence has been granted for the code. The dataset licence applies to the data only.
+
+### Paper references
+
+- [Gas Sensor Array Drift Dataset](https://doi.org/10.24432/C5RP6W)
+- [Chemical gas sensor drift compensation using classifier ensembles](https://doi.org/10.1016/j.snb.2012.01.074)
+- [Using context to adapt to sensor drift](https://arxiv.org/abs/2003.07292v3)
+- [Correlation alignment for unsupervised domain adaptation](https://arxiv.org/abs/1612.01939)
+- [Deep CORAL: Correlation alignment for deep domain adaptation](https://arxiv.org/abs/1607.01719)
+- [Principal component analysis: A review and recent developments](https://doi.org/10.1098/rsta.2015.0202)
+- [The use of multiple measurements in taxonomic problems](https://doi.org/10.1111/j.1469-1809.1936.tb02137.x)
+- [Support-vector networks](https://doi.org/10.1007/BF00994018)
+- [Bagging predictors](https://doi.org/10.1007/BF00058655)
+- [Scikit-learn: Machine learning in Python](https://jmlr.org/papers/v12/pedregosa11a.html)

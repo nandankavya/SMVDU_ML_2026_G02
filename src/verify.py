@@ -54,6 +54,14 @@ def main():
         changes.loc[changes.truth == changes.full, "count"].sum()
         == paired.loc[9, "fixed"]
     )
+    validation = pd.read_csv(ROOT / "validation.csv")
+    readme = (ROOT.parent / "README.md").read_text()
+    for key, name in [("linear", "Linear SVM"), ("rbf", "RBF SVM")]:
+        rows = validation[validation.model == key].sort_values("C")
+        np.testing.assert_allclose(rows.C, [0.1, 1, 10])
+        scores = " | ".join(f"{v:.4f}" for v in rows.batch2_macro_f1)
+        assert f"| {name} | {scores} |" in readme.replace("**", ""), name
+    print("Checked all six validation scores against README.")
     print("Verified 48 confusion matrices, both score means, and paired changes.")
 
 
