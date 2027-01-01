@@ -136,13 +136,15 @@ On this split, the linear model favoured stronger regularization while the RBF m
 
 ## Reproducing the run on Linux
 
-The [manual workflow](.github/workflows/reproduce.yml) installs the pinned dependencies on a GitHub-hosted Ubuntu runner, checks the downloaded UCI archive against its SHA-256 digest and runs the Python scripts. It compares the regenerated metric tables with the Mac results to an absolute tolerance of 1e-10. The runner keeps the raw data and row-level predictions out of Git.
+The [manual workflow](.github/workflows/reproduce.yml) installs the pinned dependencies on a GitHub-hosted Ubuntu runner, checks the downloaded UCI archive against its SHA-256 digest and runs the Python scripts. It compares the regenerated metric tables with the Mac results to an absolute tolerance of 1e-10. It also regenerates all 48 inner validation trials, 24 outer scores and their confusion counts, then compares all four walk-forward tables with the archived Mac results. The runner keeps the raw data and row-level predictions out of Git.
 
-### Verified replication
+### Replication evidence
+
+The [workflow history](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/workflows/reproduce.yml) shows the commit and status of each run. Open the step **Reproduce nested tuning and compare historical and outer scores** to check the supplementary experiment. The older run below covers the original comparison only.
 
 The [updated Ubuntu run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/runs/53087777400) passed the score comparison for all six models and exactly matched the Linear SVM prediction sequences for all eight batches. The paper, figures and tables use these verified results.
 
-The new implementation keeps the same one-vs-rest squared-hinge objective, unit intercept penalty and C. It uses a damped Newton step and stops only when the gradient norm is below 1e-7. It rejects predictions whose top-two score gap is too small relative to the residual bound. This checks optimization accuracy, not generalization. The workflow retains the 1e-10 score comparison and also checks all eight predicted label sequences against Mac SHA-256 digests in batch order in `results/linear.sha256`.
+The linear solver keeps the same one-vs-rest squared-hinge objective, unit intercept penalty and C. It uses a damped Newton step and stops only when the gradient norm is below 1e-7. It rejects predictions whose top-two score gap is too small relative to the residual bound. This checks optimization accuracy, not generalization. The workflow retains the 1e-10 score comparison and also checks all eight predicted label sequences against Mac SHA-256 digests in batch order in `results/linear.sha256`.
 
 ## Supplementary nested walk-forward validation
 
@@ -174,6 +176,10 @@ Tuning raised raw RBF accuracy from 83.20% to 84.33% and macro F1 from 0.7604 to
 
 The first command writes [48 validation trials](results/walk_grid.csv), [24 outer scores](results/walk_scores.csv), [confusion counts](results/walk_counts.csv) and ignored local predictions. The second checks the splits, choices, counts and fixed-C matches, then builds the [per-batch comparison](results/walk_comparison.csv). Positive deltas favour tuning within each method.
 
+### How to check a result by hand
+
+For batch 10 there are 3,600 readings. The fixed RBF gets 2,404 right. After historical tuning the unadjusted RBF gets 2,628 right and the adjusted model gets 2,640 right. The first difference (224) measures the effect of changing C. The second (12) compares alignment at the same C. Sum the diagonal of the respective confusion matrices in [counts.csv](results/counts.csv) and [walk_counts.csv](results/walk_counts.csv) to reproduce these counts.
+
 ## File guide
 
 - `src/` contains the seven commands above and `drift.py`, the shared transformation. Model definitions live together in `evaluate.py` so they use the same split.
@@ -182,7 +188,7 @@ The first command writes [48 validation trials](results/walk_grid.csv), [24 oute
 - [metrics.csv](results/metrics.csv) contains both metrics per batch and their means. [counts.csv](results/counts.csv) contains the confusion counts. [classes.csv](results/classes.csv) reports support, recall and the most common wrong label. Missing recall means no observations of that gas.
 - [paired.csv](results/paired.csv) counts fixes, newly introduced errors and changes from one wrong answer to another. [ablation9.csv](results/ablation9.csv) gives correct counts for the four diagnostic variants. [changes9.csv](results/changes9.csv) lists transitions by gas ID.
 - `results/matrix_3.png` through `matrix_10.png` show six classifiers per batch. Rows are actual gases, columns are predictions, and shading indicates the share within each row. [All batches](results/matrix_all.png) and [late batches](results/matrix_late.png) pool the counts. The remaining figures appear above.
-- [Gas identification across ten sensor batches](paper/Gas-Drift-Practice.pdf) is the AI-authored IEEE practice paper. It includes the PCA projection, model comparison, batch 9 confusion matrices and batch 10 error breakdown.
+- [Gas identification across ten sensor batches](paper/Gas-Drift-Practice.pdf) is the six-page AI-authored IEEE practice paper. It includes the PCA projection, model comparison, batch 9 confusion matrices and batch 10 error breakdown. Table IV reports the supplementary historical tuning results.
 
 ## Group record and disclosure
 

@@ -59,3 +59,20 @@ jobs:
               assert digest == expected, f'Prediction mismatch on batch {t}'
               print('Matched batch',t,len(labels))
           PY
+      - name: Reproduce nested tuning and compare historical and outer scores
+        run: |
+          mkdir "$RUNNER_TEMP/walk"
+          cp results/walk_*.csv "$RUNNER_TEMP/walk/"
+          python -u src/walk_forward.py
+          python src/check_walk.py
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import pandas as pd
+          for name in ("grid", "scores", "counts", "comparison"):
+              filename = f"walk_{name}.csv"
+              expected = pd.read_csv(Path(os.environ["RUNNER_TEMP"]) / "walk" / filename)
+              actual = pd.read_csv(Path("results") / filename)
+              pd.testing.assert_frame_equal(expected, actual, atol=1e-10, rtol=0)
+              print(f"Matched {filename}: {len(actual)} rows")
+          PY
