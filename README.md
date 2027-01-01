@@ -57,7 +57,7 @@ Allow roughly 10–20 minutes on a similar Mac, excluding setup. The earlier sol
 
 ## What a fair comparison requires
 
-The [UCI dataset](https://doi.org/10.24432/C5RP6W) contains 13,910 readings, 128 features and ten chronological batches over 36 months. Each row starts with the true gas ID followed by 128 indexed measurements. The loader rejects incomplete or non-finite readings. All ten files passed. Gas IDs 1–6 are ethanol, ethylene, ammonia, acetaldehyde, acetone and toluene, in that order.
+The [UCI dataset](https://doi.org/10.24432/C5RP6W) contains 13,910 readings, 128 features and ten chronological batches over 36 months. Each row starts with the true gas ID followed by 128 indexed measurements. The loader rejects incomplete or non-finite readings. All ten files passed. Gas IDs 1–6 are ethanol, ethylene, ammonia, acetaldehyde, acetone and toluene, in that order. We use the [explicit UCI file coding](https://archive.ics.uci.edu/dataset/270/gas%2Bsensor%2Barray%2Bdrift%2Bdataset%2Bat%2Bdifferent%2Bconcentrations) for the names. The concentration extension supplies documentation only. The experiments use UCI 224 exclusively.
 
 For each test batch T from 3 through 10, train on batches 1 through T−1. The scaler learns its mean and standard deviation from those earlier readings. A previously tested batch enters training only when it is in the past. A random split would mix sensor ages.
 
@@ -140,7 +140,7 @@ The [manual workflow](.github/workflows/reproduce.yml) installs the pinned depen
 
 ### Replication evidence
 
-The [workflow history](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/workflows/reproduce.yml) shows the commit and status of each run. Open the step **Reproduce nested tuning and compare historical and outer scores** to check the supplementary experiment. The older run below covers the original comparison only.
+The [full Ubuntu run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/runs/53149878704) reproduced both experiments, including all four nested validation tables. The [workflow history](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/workflows/reproduce.yml) shows the commit and status of each run. Open the step **Reproduce nested tuning and compare historical and outer scores** to check the supplementary experiment. The older run below covers the original comparison only.
 
 The [updated Ubuntu run](https://github.com/nandankavya/SMVDU_ML_2026_G02/actions/runs/53087777400) passed the score comparison for all six models and exactly matched the Linear SVM prediction sequences for all eight batches. The paper, figures and tables use these verified results.
 
